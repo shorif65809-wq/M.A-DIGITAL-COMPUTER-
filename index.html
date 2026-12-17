@@ -1,0 +1,64 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>বাকির খাতা – দোকানের বাকি হিসাব রাখার ফ্রি অ্যাপ</title><meta name="description" content="বাংলাদেশের ছোট দোকানদারদের জন্য ফ্রি বাকির খাতা। কাস্টমারের বাকি ও জমা লিখুন, হোয়াটসঅ্যাপে মনে করিয়ে দিন। হিসাব থাকে আপনার ফোনেই।">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#102a1c;font:19px/1.5 sans-serif}
+header{background:#0b6b3a;color:#fff;padding:14px 16px;font-size:26px;font-weight:700}
+main{padding:14px;max-width:600px;margin:auto}
+button,.btn,input{font:inherit;width:100%;min-height:58px;border-radius:12px;border:2px solid #0b6b3a;padding:10px 14px;margin:6px 0}
+button,.btn{background:#0b6b3a;color:#fff;font-weight:700;font-size:21px;display:block;text-align:center;text-decoration:none}
+.alt{background:#fff;color:#0b6b3a}
+.total{background:#e6f4eb;border-radius:14px;padding:14px;text-align:center}.total b{display:block;font-size:40px}
+.two{display:flex;gap:10px}.two>*{flex:1}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center;background:#fff;color:#102a1c;text-align:left;border:0;border-bottom:2px solid #cfe5d7;border-radius:0}
+small{display:block;font-size:16px;font-weight:400;color:#456}.due{color:#b3261e;white-space:nowrap}.paid{color:#0b6b3a;white-space:nowrap}
+</style></head><body><header>বাকির খাতা</header><main id="m"></main>
+<script>
+const KEY='bakirkhata',$=id=>document.getElementById(id);
+const day=(n=0)=>{const d=new Date(Date.now()-n*864e5);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const en=s=>String(s).replace(/[০-৯]/g,c=>'০১২৩৪৫৬৭৮৯'.indexOf(c));
+const tk=n=>'৳'+Math.abs(n).toLocaleString('bn-BD');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const bdate=s=>new Date(s+'T12:00').toLocaleDateString('bn-BD',{day:'numeric',month:'long',year:'numeric'});
+let data,view=null,query='';
+try{data=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!data){data=[];store()}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('তথ্য সেভ করা যায়নি!')}}
+const due=c=>Math.round(c.tx.reduce((s,x)=>s+(x.t=='c'?x.a:-x.a),0)*100)/100;
+const badge=n=>n<0?`<b class="paid">অগ্রিম ${tk(n)}</b>`:`<b class="${n?'due':'paid'}">${tk(n)}</b>`;
+const today=t=>data.flatMap(c=>c.tx).filter(x=>x.t==t&&x.d==day()).reduce((s,x)=>s+x.a,0);
+
+function home(){view=null;
+ $('m').innerHTML=`<div class="total">মোট পাওনা<b class="due">${tk(data.reduce((s,c)=>s+Math.max(0,due(c)),0))}</b></div>
+ <div class="two"><div class="total">আজ বাকি দিলাম<br><strong class="due">${tk(today('c'))}</strong></div><div class="total">আজ টাকা পেলাম<br><strong class="paid">${tk(today('p'))}</strong></div></div>
+ <button onclick="addForm()">+ নতুন কাস্টমার</button>
+ <input placeholder="🔍 নাম বা ফোন দিয়ে খুঁজুন" value="${esc(query)}" oninput="query=this.value;list()"><div id="l"></div>
+ <div class="two"><button class="alt" onclick="backupNow()">ব্যাকআপ রাখুন</button><button class="alt" onclick="$('f').click()">ফিরিয়ে আনুন</button></div>
+ <input id="f" type="file" hidden onchange="restore(this)">`;list()}
+function list(){const q=en(query.trim().toLowerCase());
+ $('l').innerHTML=data.filter(c=>c.name.toLowerCase().includes(query.trim().toLowerCase())||en(c.phone).includes(q)).sort((a,b)=>due(b)-due(a))
+ .map(c=>`<button class="row" onclick="show(${c.id})"><span>${esc(c.name)}<small>${esc(c.phone)}</small></span>${badge(due(c))}</button>`).join('')||'<p>কোনো কাস্টমার পাওয়া যায়নি</p>'}
+function addForm(){view='add';
+ $('m').innerHTML=`<input id="n" placeholder="কাস্টমারের নাম"><input id="p" type="tel" placeholder="মোবাইল নম্বর"><button onclick="addSave()">সেভ করুন</button><button class="alt" onclick="home()">ফিরে যান</button>`}
+function addSave(){const name=$('n').value.trim(),phone=en($('p').value.trim());if(!name)return alert('নাম লিখুন');
+ const id=Date.now();data.push({id,name,phone,tx:[]});store();show(id)}
+function show(id){view=id;const c=data.find(x=>x.id==id),d=due(c);
+ let p=en(c.phone).replace(/\D/g,'');if(p.startsWith('0'))p='88'+p;
+ const msg=`আসসালামু আলাইকুম ${c.name}, আশা করি ভালো আছেন। আমাদের দোকানে আপনার বাকি আছে ${tk(d)}। সুবিধামতো পরিশোধ করলে উপকৃত হব। ধন্যবাদ।`;
+ $('m').innerHTML=`<button class="alt" onclick="home()">← ফিরে যান</button><div class="total">${esc(c.name)}<small>${esc(c.phone)}</small>বর্তমান বাকি<b>${badge(d)}</b></div>
+ <input id="a" inputmode="decimal" placeholder="টাকার পরিমাণ (৳)"><input id="d" type="date" value="${day()}"><input id="n" placeholder="নোট (যেমন: চাল, ডাল)">
+ <div class="two"><button style="background:#b3261e;border-color:#b3261e" onclick="addTx('c')">বাকি দিলাম</button><button onclick="addTx('p')">টাকা পেলাম</button></div>
+ ${d>0&&p?`<a class="btn alt" href="https://wa.me/${p}?text=${encodeURIComponent(msg)}" target="_blank">হোয়াটসঅ্যাপে মনে করিয়ে দিন</a>`:''}
+ <h3>পুরো হিসাব</h3>`+c.tx.map((x,i)=>[x,i]).sort((a,b)=>b[0].d.localeCompare(a[0].d)||b[1]-a[1])
+ .map(([x,i])=>`<div class="row"><span>${x.t=='c'?'বাকি দিলাম':'টাকা পেলাম'}<small>${bdate(x.d)} ${esc(x.n)}</small></span><b class="${x.t=='c'?'due':'paid'}">${tk(x.a)}</b></div><button class="alt" onclick="delTx(${i})">ভুল হলে এই হিসাব মুছুন</button>`).join('')}
+function addTx(t){const a=Math.round(parseFloat(en($('a').value).replace(/,/g,''))*100)/100;
+ if(!(a>0))return alert('সঠিক টাকার পরিমাণ লিখুন');
+ data.find(x=>x.id==view).tx.push({t,a,d:$('d').value||day(),n:$('n').value.trim()});store();show(view);scrollTo(0,0)}
+function delTx(i){if(!confirm('এই হিসাবটি মুছে ফেলবেন?'))return;data.find(x=>x.id==view).tx.splice(i,1);store();show(view)}
+function backupNow(){const j=JSON.stringify(data),name='bakir-khata-'+day()+'.json';
+ if(window.Phone)return Phone.save(j,name);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([j]));a.download=name;a.click()}
+async function restore(el){try{const j=JSON.parse(await el.files[0].text());
+ if(!Array.isArray(j)||!j.every(c=>Number.isFinite(c.id)&&typeof c.name=='string'&&typeof c.phone=='string'&&Array.isArray(c.tx)&&c.tx.every(x=>Number.isFinite(x.a)&&/^\d{4}-\d\d-\d\d$/.test(x.d))))throw 0;
+ if(confirm('এখনকার সব তথ্য মুছে ব্যাকআপের তথ্য বসবে। রাজি?')){data=j;store();home()}}catch(e){alert('এটি সঠিক ব্যাকআপ ফাইল নয়')}el.value=''}
+function back(){if(view===null)return false;home();return true}
+home();
+</script></body></html>
